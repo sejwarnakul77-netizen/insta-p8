@@ -58,7 +58,11 @@ export default function DocumentsPage() {
   const [showUpload, setShowUpload] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [linkCopied, setLinkCopied] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)\n  const [storedFiles, setStoredFiles] = useState<StoredFile[]>([])\n  const [fileBusy, setFileBusy] = useState(false)\n  const [fileMessage, setFileMessage] = useState("")\n  const uploadRef = useRef<HTMLInputElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [storedFiles, setStoredFiles] = useState<StoredFile[]>([])
+  const [fileBusy, setFileBusy] = useState(false)
+  const [fileMessage, setFileMessage] = useState("")
+  const uploadRef = useRef<HTMLInputElement>(null)
 
   const load = async () => {
     const response = await fetch("/api/documents", { cache: "no-store" })
@@ -66,7 +70,32 @@ export default function DocumentsPage() {
     if (!response.ok) throw new Error(data.error || "Could not load documents")
     setDocs(data)
   }
-  async function loadFiles() {\n    const response = await fetch("/api/files", { cache: "no-store" })\n    const data = await response.json()\n    if (!response.ok) throw new Error(data.error || "Could not load files")\n    setStoredFiles(data)\n  }\n  useEffect(() => { load().catch(e => setError(e.message)); loadFiles().catch(e => setFileMessage(e.message)) }, [])\n  async function uploadFile(file?: File) {\n    if (!file) return\n    setFileBusy(true); setFileMessage("")\n    try {\n      const form = new FormData(); form.append("file", file)\n      const response = await fetch("/api/files", { method: "POST", body: form })\n      const data = await response.json()\n      if (!response.ok) throw new Error(data.error || "Upload failed")\n      await loadFiles(); setFileMessage("File uploaded successfully.")\n    } catch (e) { setFileMessage(e instanceof Error ? e.message : "Upload failed") }\n    finally { setFileBusy(false); if (uploadRef.current) uploadRef.current.value = "" }\n  }\n  async function deleteFile(file: StoredFile) {\n    if (!confirm("Delete " + file.name + "?")) return\n    const response = await fetch("/api/files?path=" + encodeURIComponent(file.path), { method: "DELETE" })\n    const data = await response.json()\n    if (!response.ok) { setFileMessage(data.error || "Delete failed"); return }\n    setStoredFiles(items => items.filter(item => item.path !== file.path))\n  }
+  async function loadFiles() {
+    const response = await fetch("/api/files", { cache: "no-store" })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || "Could not load files")
+    setStoredFiles(data)
+  }
+  useEffect(() => { load().catch(e => setError(e.message)); loadFiles().catch(e => setFileMessage(e.message)) }, [])
+  async function uploadFile(file?: File) {
+    if (!file) return
+    setFileBusy(true); setFileMessage("")
+    try {
+      const form = new FormData(); form.append("file", file)
+      const response = await fetch("/api/files", { method: "POST", body: form })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || "Upload failed")
+      await loadFiles(); setFileMessage("File uploaded successfully.")
+    } catch (e) { setFileMessage(e instanceof Error ? e.message : "Upload failed") }
+    finally { setFileBusy(false); if (uploadRef.current) uploadRef.current.value = "" }
+  }
+  async function deleteFile(file: StoredFile) {
+    if (!confirm("Delete " + file.name + "?")) return
+    const response = await fetch("/api/files?path=" + encodeURIComponent(file.path), { method: "DELETE" })
+    const data = await response.json()
+    if (!response.ok) { setFileMessage(data.error || "Delete failed"); return }
+    setStoredFiles(items => items.filter(item => item.path !== file.path))
+  }
   const filtered = useMemo(() => docs.filter(d => d.title.toLowerCase().includes(search.toLowerCase())), [docs, search])
 
   async function chooseFile(file?: File) {
@@ -114,7 +143,12 @@ export default function DocumentsPage() {
         <button onClick={() => fileRef.current?.click()} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"><Upload className="size-4"/> Upload .md</button>
       </div>
     </header>
-    {error && <div role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}\n    <section className="mb-7 rounded-xl border border-border bg-card p-5">\n      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Files</h2><p className="mt-1 text-xs text-muted-foreground">Upload and share code or text files (maximum 10 MB each).</p></div><div><input ref={uploadRef} type="file" accept=".py,.html,.htm,.txt,.js,.jsx,.ts,.tsx,.css,.json,.md,.xml,.yml,.yaml,.sh,.sql,.zip" className="hidden" onChange={e => uploadFile(e.target.files?.[0])}/><button disabled={fileBusy} onClick={() => uploadRef.current?.click()} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50">{fileBusy ? <Loader2 className="size-4 animate-spin"/> : <Upload className="size-4"/>}{fileBusy ? "Uploading…" : "Upload file"}</button></div></div>\n      {fileMessage && <p className="mt-3 text-sm text-muted-foreground" role="status">{fileMessage}</p>}\n      <div className="mt-4 divide-y divide-border">{storedFiles.map(file => <div key={file.path} className="flex flex-wrap items-center justify-between gap-3 py-3"><a href={file.url} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-2 text-sm font-medium hover:underline"><FileText className="size-4 shrink-0 text-muted-foreground"/><span className="truncate">{file.name}</span></a><div className="flex items-center gap-2"><button onClick={async () => { try { await navigator.clipboard.writeText(file.url); setFileMessage("Public link copied.") } catch { setFileMessage("Copy failed. Open the file link and copy it from the address bar.") } }} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs hover:bg-muted"><Copy className="size-3.5"/> Copy link</button><button onClick={() => deleteFile(file)} aria-label={"Delete " + file.name} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs text-destructive hover:bg-destructive/5"><Trash2 className="size-3.5"/> Delete</button></div></div>)}{storedFiles.length === 0 && <p className="py-5 text-center text-sm text-muted-foreground">No files uploaded yet.</p>}</div>\n    </section>
+    {error && <div role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
+    <section className="mb-7 rounded-xl border border-border bg-card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Files</h2><p className="mt-1 text-xs text-muted-foreground">Upload and share code or text files (maximum 10 MB each).</p></div><div><input ref={uploadRef} type="file" accept=".py,.html,.htm,.txt,.js,.jsx,.ts,.tsx,.css,.json,.md,.xml,.yml,.yaml,.sh,.sql,.zip" className="hidden" onChange={e => uploadFile(e.target.files?.[0])}/><button disabled={fileBusy} onClick={() => uploadRef.current?.click()} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50">{fileBusy ? <Loader2 className="size-4 animate-spin"/> : <Upload className="size-4"/>}{fileBusy ? "Uploading…" : "Upload file"}</button></div></div>
+      {fileMessage && <p className="mt-3 text-sm text-muted-foreground" role="status">{fileMessage}</p>}
+      <div className="mt-4 divide-y divide-border">{storedFiles.map(file => <div key={file.path} className="flex flex-wrap items-center justify-between gap-3 py-3"><a href={file.url} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-2 text-sm font-medium hover:underline"><FileText className="size-4 shrink-0 text-muted-foreground"/><span className="truncate">{file.name}</span></a><div className="flex items-center gap-2"><button onClick={async () => { try { await navigator.clipboard.writeText(file.url); setFileMessage("Public link copied.") } catch { setFileMessage("Copy failed. Open the file link and copy it from the address bar.") } }} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs hover:bg-muted"><Copy className="size-3.5"/> Copy link</button><button onClick={() => deleteFile(file)} aria-label={"Delete " + file.name} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs text-destructive hover:bg-destructive/5"><Trash2 className="size-3.5"/> Delete</button></div></div>)}{storedFiles.length === 0 && <p className="py-5 text-center text-sm text-muted-foreground">No files uploaded yet.</p>}</div>
+    </section>
     {showUpload && <section className="mb-6 rounded-xl border border-border bg-card p-5">
       <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">{editingId ? "Edit Markdown document" : "Save Markdown document"}</h2><button onClick={() => { setShowUpload(false); setEditingId(null); setTitle(""); setContent("") }} className="text-sm text-muted-foreground">Cancel</button></div>
       <label className="mb-1 block text-xs font-medium">Document title</label><input value={title} onChange={e=>setTitle(e.target.value)} className="mb-3 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"/>
