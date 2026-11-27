@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, BookOpen, Check, Copy, FileText, Loader2, Pencil, Plus, Search, Trash2, Upload } from "lucide-react"
 
-type Doc = { id: string; title: string; created_at: string; updated_at: string; content?: string }\ntype StoredFile = { name: string; path: string; created_at?: string; url: string; size?: number | null }
+type Doc = { id: string; title: string; created_at: string; updated_at: string; content?: string }
+type StoredFile = { name: string; path: string; created_at?: string; url: string; size?: number | null }
 
 function inline(text: string) {
   return text
