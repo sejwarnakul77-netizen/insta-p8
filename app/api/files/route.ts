@@ -6,7 +6,6 @@ export const dynamic = "force-dynamic"
 
 const BUCKET = "public-files"
 const MAX_FILE_SIZE = 10 * 1024 * 1024
-const ALLOWED_EXTENSIONS = new Set(["py", "html", "htm", "txt", "js", "jsx", "ts", "tsx", "css", "json", "md", "xml", "yml", "yaml", "sh", "sql", "zip"])
 
 async function ensureBucket() {
   const storage = getSupabaseAdmin().storage
@@ -46,8 +45,6 @@ export async function POST(request: NextRequest) {
     const file = form.get("file")
     if (!(file instanceof File)) return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 })
     const originalName = file.name.split(/[\\/]/).pop() || "file"
-    const extension = originalName.includes(".") ? originalName.split(".").pop()!.toLowerCase() : ""
-    if (!ALLOWED_EXTENSIONS.has(extension)) return NextResponse.json({ error: "This file type is not supported." }, { status: 415 })
     if (file.size === 0) return NextResponse.json({ error: "The selected file is empty." }, { status: 400 })
     if (file.size > MAX_FILE_SIZE) return NextResponse.json({ error: "Files must be 10 MB or smaller." }, { status: 413 })
 
